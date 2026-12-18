@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>MONTY HALL CHALLENGE</title>
+<style>
+:root{color-scheme:dark;--bg:#101827;--panel:#1b293b;--panel2:#24364b;--text:#f4f7fb;--muted:#aebbd0;--gold:#ffd166;--green:#55d6a3;--red:#ff7185;--line:#3b4c62}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#243b58 0,#101827 58%);color:var(--text);font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
+main{width:min(680px,100%);margin:auto;padding:24px 16px 40px}
+header{text-align:center;margin:10px 0 22px}
+.kicker{letter-spacing:.22em;color:var(--gold);font-size:.75rem;font-weight:800}
+h1{font-size:clamp(1.8rem,7vw,2.7rem);line-height:1.1;margin:9px 0}
+.subtitle{color:var(--muted);margin:0}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0}
+.stat,.stage{background:rgba(27,41,59,.92);border:1px solid var(--line);border-radius:18px}
+.stat{padding:12px;text-align:center}
+.stat small{display:block;color:var(--muted);font-size:.78rem}
+.stat strong{font-size:1.65rem;font-variant-numeric:tabular-nums}
+.stage{padding:20px 16px;margin:14px 0;text-align:center}
+.step{color:var(--gold);font-size:.76rem;font-weight:800;letter-spacing:.12em}
+h2{font-size:1.2rem;margin:7px 0 6px}
+.message{color:var(--muted);margin:0 0 15px;line-height:1.6}
+.doors{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0 8px}
+.door{border:1px solid #536780;background:linear-gradient(#344b66,#25374d);border-radius:15px;min-height:150px;padding:12px 5px 10px;color:white;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;transition:.15s}
+.door:active{transform:scale(.97)}
+.door:disabled{cursor:default;opacity:1}
+.door .emoji{font-size:2.7rem;line-height:1.1}
+.door .number{font-weight:800;font-size:.9rem}
+.door.selected{outline:3px solid var(--gold);border-color:var(--gold)}
+.door.open{background:#172333;border-style:dashed;color:var(--muted)}
+.door.winner{background:linear-gradient(#24664f,#174b3a);border-color:var(--green)}
+.door.loser{background:linear-gradient(#633744,#432631);border-color:var(--red)}
+.actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+button.action{border:0;border-radius:13px;padding:14px 22px;font-size:1rem;font-weight:800;cursor:pointer;min-width:130px}
+button.action:disabled{opacity:.4;cursor:not-allowed}
+.primary{background:var(--gold);color:#202838}
+.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)!important}
+.switch{background:var(--green);color:#102b23}
+.stay{background:#e7edf5;color:#182333}
+.hidden{display:none!important}
+.result{font-size:1.25rem;font-weight:900;margin:8px 0}
+.result.good{color:var(--green)}.result.bad{color:var(--red)}
+.note{font-size:.82rem;color:var(--muted);line-height:1.6;margin:12px 0 0}
+footer{text-align:center;color:#8292a9;font-size:.75rem;margin-top:22px}
+@media(max-width:420px){.door{min-height:125px}.door .emoji{font-size:2.25rem}.stage{padding:18px 12px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">THE MONTY HALL PROBLEM</div>
+  <h1>MONTY HALL<br>CHALLENGE</h1>
+  <p class="subtitle">あなたは何コンボ続けられる？</p>
+</header>
+
+<section class="stats" aria-label="記録">
+  <div class="stat"><small>現在のコンボ</small><strong id="combo">0</strong></div>
+  <div class="stat"><small>自己ベスト</small><strong id="best">0</strong></div>
+</section>
+
+<section class="stage" id="game">
+  <div class="step" id="step">STEP 1</div>
+  <h2 id="title">ドアを1つ選んでください</h2>
+  <p class="message" id="message">3つのドアのうち、当たりは1つ。直感で選ぼう！</p>
+  <div class="doors" id="doors">
+    <button class="door" data-door="0" aria-label="ドア1を選ぶ"><span class="emoji">🚪</span><span class="number">DOOR 1</span></button>
+    <button class="door" data-door="1" aria-label="ドア2を選ぶ"><span class="emoji">🚪</span><span class="number">DOOR 2</span></button>
+    <button class="door" data-door="2" aria-label="ドア3を選ぶ"><span class="emoji">🚪</span><span class="number">DOOR 3</span></button>
+  </div>
+  <div id="choice" class="hidden">
+    <div class="result" id="choicePrompt">このまま？ それとも変更する？</div>
+    <div class="actions">
+      <button class="action switch" id="switchBtn">かえる</button>
+      <button class="action stay" id="stayBtn">かえない</button>
+    </div>
+    <p class="note">「かえる」は、最初に選んだドアではない、もう1つの未公開ドアを選びます。</p>
+  </div>
+  <div id="after" class="hidden">
+    <div class="result" id="resultText"></div>
+    <p class="message" id="resultDetail"></p>
+    <div class="actions">
+      <button class="action primary" id="nextBtn">次のラウンドへ</button>
+    </div>
+  </div>
+  <div id="startOver" class="hidden">
+    <div class="actions"><button class="action primary" id="restartBtn">もう一度挑戦</button></div>
+  </div>
+</section>
+<p class="note" style="text-align:center">司会者は必ず、あなたが選ばなかったドアからハズレを1つ開けます。</p>
+<footer>記録はこの端末のブラウザに保存されます。</footer>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const doorButtons = [...document.querySelectorAll('.door')];
+  let combo = 0, best = Number(localStorage.getItem('montyBest') || 0);
+  let prize = 0, chosen = null, opened = null, phase = 'select', lastPick = null;
+
+  function updateStats(){ $('combo').textContent=combo; $('best').textContent=best; }
+  function show(id, yes=true){ $(id).classList.toggle('hidden',!yes); }
+  function resetRound(){
+    prize = Math.floor(Math.random()*3);
+    chosen = null; opened = null; phase='select'; lastPick=null;
+    $('step').textContent='STEP 1';
+    $('title').textContent='ドアを1つ選んでください';
+    $('message').textContent='3つのドアのうち、当たりは1つ。直感で選ぼう！';
+    show('choice',false); show('after',false); show('startOver',false);
+    doorButtons.forEach((b,i)=>{b.disabled=false;b.className='door';b.innerHTML=`<span class="emoji">🚪</span><span class="number">DOOR ${i+1}</span>`;});
+  }
+  function selectDoor(i){
+    if(phase!=='select') return;
+    chosen=i; phase='decide';
+    const goats=[0,1,2].filter(n=>n!==chosen && n!==prize);
+    opened=goats[Math.floor(Math.random()*goats.length)];
+    doorButtons.forEach((b,n)=>{
+      b.disabled=true;
+      if(n===chosen){b.classList.add('selected');b.innerHTML=`<span class="emoji">👆</span><span class="number">選択中</span>`;}
+      else if(n===opened){b.classList.add('open');b.innerHTML=`<span class="emoji">🐐</span><span class="number">ハズレ！</span>`;}
+      else {b.innerHTML=`<span class="emoji">🚪</span><span class="number">未公開</span>`;}
+    });
+    $('step').textContent='STEP 2';
+    $('title').textContent='かえる？ かえない？';
+    $('message').textContent=`ドア${opened+1}がハズレだと分かりました。あなたの選択は？`;
+    show('choice',true);
+  }
+  function finish(change){
+    if(phase!=='decide') return;
+    phase='result';
+    const finalDoor=change ? [0,1,2].find(n=>n!==chosen && n!==opened) : chosen;
+    lastPick=finalDoor;
+    const won=finalDoor===prize;
+    doorButtons.forEach((b,n)=>{
+      b.disabled=true;
+      if(n===prize){b.className='door winner';b.innerHTML='<span class="emoji">🎁</span><span class="number">当たり！</span>';}
+      else {b.className='door loser';b.innerHTML='<span class="emoji">🐐</span><span class="number">ハズレ</span>';}
+      if(n===finalDoor) b.classList.add('selected');
+    });
+    show('choice',false); show('after',true);
+    $('step').textContent='RESULT';
+    if(won){
+      combo++;
+      $('resultText').textContent='🎉 正解！コンボ継続！';
+      $('resultText').className='result good';
+      $('resultDetail').textContent=`${change?'変更したドア':'最初のドア'}に当たりがありました。現在 ${combo} コンボ！`;
+      if(combo>best){best=combo;localStorage.setItem('montyBest',String(best));}
+      $('nextBtn').textContent='次のラウンドへ';
+    }else{
+      const previous=combo;
+      combo=0;
+      $('resultText').textContent='💥 残念！ゲームオーバー';
+      $('resultText').className='result bad';
+      $('resultDetail').textContent=`当たりはドア${prize+1}でした。今回の記録は ${previous} コンボ！`;
+      $('nextBtn').textContent='もう一度挑戦';
+    }
+    updateStats();
+  }
+  doorButtons.forEach(b=>b.addEventListener('click',()=>selectDoor(Number(b.dataset.door))));
+  $('switchBtn').addEventListener('click',()=>finish(true));
+  $('stayBtn').addEventListener('click',()=>finish(false));
+  $('nextBtn').addEventListener('click',()=>{if(combo===0) resetRound(); else resetRound();});
+  $('restartBtn').addEventListener('click',()=>{combo=0;updateStats();resetRound();});
+  updateStats(); resetRound();
+})();
+</script>
+</body>
+</html>
